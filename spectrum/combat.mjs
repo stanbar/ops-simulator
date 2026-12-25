@@ -1,3 +1,6 @@
+import { native, topic, response } from './needs.mjs';
+export { native };
+
 // Fixed simulation clock. All positions, targeting and pressure are independent of the display.
 export const WIDTH = 1000,
   HEIGHT = 760,
@@ -8,7 +11,7 @@ export const CAPACITY = 36,
   STACK = 4;
 export const POPULATION = 32,
   WAVE_RADIUS = 170;
-export const even = { T: 16, S: 16, Di: 16, Oi: 16, OO: 16 };
+export const even = { T: 16, S: 16, Di: 16, Oi: 16, OO: 16, allIn: 8 };
 export const names = { T: 'Thinking', F: 'Feeling', S: 'Sensing', N: 'Intuition' };
 export const opposite = { T: 'F', F: 'T', S: 'N', N: 'S' };
 const SIGHT = 320;
@@ -38,13 +41,26 @@ export function deposit(site, amounts, tick, nextId) {
   const source = site.balance > 0 ? a : b;
   const hp = Math.abs(site.balance);
   site.balance = 0;
+  const id = nextId();
+  // Cycle through the eight contexts at each TF site. The signed balance picks T or F.
+  let context;
+  if (site.axis === 'TF') {
+    const index = (site.id + (site.occurrences || 0)) % 8;
+    site.occurrences = (site.occurrences || 0) + 1;
+    context = topic((index < 4 ? 'S' : 'N') + opposite[source], index % 4);
+  }
+  return createVoid(site, id, tick, opposite[source], hp, context, source);
+}
+
+function createVoid(site, id, tick, need, hp, context, source) {
   site.void = {
-    id: nextId(),
+    id,
+    ...context,
     site: site.id,
     x: site.x,
     y: site.y,
     source,
-    need: opposite[source],
+    need,
     hp,
     peak: hp,
     initial: hp,
@@ -53,18 +69,21 @@ export function deposit(site, amounts, tick, nextId) {
     hits: 0,
     damage: 0,
     contributors: {},
+    addedBy: {},
   };
   return site.void;
 }
 
-export function native(a, need) {
-  return a.d === need || a.o === need;
-}
-
 export function eligible(a, v) {
-  // A universal De pulse can reach either side immediately. A Di stack
-  // needs a matching savior until a wave forces the opposite into play.
-  return a.decider === 'De' || native(a, v.need) || v.waves > 0;
+  // A rigid agent sees even the opposite problem as a job for its own tool.
+  return (
+    a.decider === 'De' ||
+    native(a, v.need) ||
+    v.waves > 0 ||
+    (a.allIn && 'TF'.includes(v.need)) ||
+    v.owner === a.id ||
+    v.requester === a.id
+  );
 }
 
 export function volley(a, primary, nearby) {
@@ -77,8 +96,7 @@ export function volley(a, primary, nearby) {
     a.key = null;
   }
   const targets = critical ? [primary] : nearby;
-  const base = critical ? STACK * 6 : 2;
-  return targets.map((v) => ({ v, critical, damage: Math.min(v.hp, native(a, v.need) ? base : base / 2) }));
+  return targets.map((v) => response(a, v));
 }
 
 // Everyone can report one private assessment. De listens to the original
@@ -87,6 +105,8 @@ export function privateChoice(a, voids) {
   let best = null,
     highest = 0;
   for (const v of voids) {
+    // Fi gives its own emotional processing the first turn.
+    if (v.owner === a.id && a.d === 'F' && a.decider === 'Di') return v;
     const d = distance(a, v);
     if (!eligible(a, v) || (d > SIGHT && !v.waves)) continue;
     const value = ((native(a, v.need) ? 2 : 1) * (1 + v.waves) * v.hp) / (reachOf(a) + d);
@@ -166,15 +186,203 @@ function randomStream(seed) {
   };
 }
 
-export class Arena {
-  constructor(seed = 42, mix = even) {
-    this.seed = seed;
+export function fighter(id, x, y) {
+  return {
+    id,
+    x,
+    y,
+    vote: null,
+    voters: [],
+    target: null,
+    stacks: 0,
+    key: null,
+    damage: 0,
+    harm: 0,
+    spread: 0,
+    hits: 0,
+    stunned: 0,
+  };
+}
+
+export class Battle {
+  constructor() {
     this.tick = 0;
     this.opened = 0;
     this.resolved = 0;
     this.waves = 0;
     this.events = [];
     this.sites = [];
+    this.agents = [];
+  }
+
+  // A single personal slot per agent prevents a chain of interventions
+  // from creating unbounded copies of the same person's distress.
+  linkPeople() {
+    this.locationCount = this.sites.length;
+    for (const a of this.agents) {
+      this.sites.push({ id: this.sites.length, owner: a.id, void: null });
+    }
+    this.followPeople();
+  }
+
+  personalSite(a) {
+    return this.sites[this.locationCount + a.id - 1];
+  }
+
+  followPeople() {
+    for (let i = this.locationCount; i < this.sites.length; i++) {
+      const site = this.sites[i];
+      const a = this.agents[site.owner - 1];
+      site.x = a.x;
+      site.y = a.y;
+      if (site.void) Object.assign(site.void, { x: a.x, y: a.y });
+    }
+  }
+
+  // A practical job stays put. Its owner's reaction can move away
+  // with them or clear independently, even while the job remains open.
+  reactToTask(v, person) {
+    v.requester = person.id;
+    this.distress(person, 24, topic('SF', 1), { void: v.id });
+  }
+
+  openTask(site, hp, context) {
+    const v = createVoid(site, ++this.opened, this.tick, context.domain[1], hp, context);
+    this.emit('open', v, { hp });
+    return v;
+  }
+
+  distress(a, hp, context, cause) {
+    const site = this.personalSite(a);
+    if (!site.void) {
+      this.openTask(site, hp, { ...context, owner: a.id, cause });
+    } else {
+      const v = site.void;
+      v.hp += hp;
+      v.peak = Math.max(v.hp, v.peak);
+      this.emit('spread', v, { hp, cause });
+    }
+    return site.void;
+  }
+
+  spill(a, v, change) {
+    // One hop per incident. A bystander's tension can grow, but it doesn't
+    // recursively copy the original problem back to the group.
+    if (v.cause?.agent) return {};
+    let peer = null,
+      nearest = WAVE_RADIUS;
+    for (const b of this.agents) {
+      if (b === a || b.id === v.owner || b.id === v.requester) continue;
+      const d = distance(b, v);
+      if (d < nearest) {
+        peer = b;
+        nearest = d;
+      }
+    }
+    if (!peer) return {};
+    const spill = Math.ceil(change / 4);
+    a.spread += spill;
+    const distress = this.distress(peer, spill, topic('SF', 3), { void: v.id, agent: a.id });
+    return { peer: peer.id, spill, toX: peer.x, toY: peer.y, secondary: distress.id };
+  }
+
+  get voids() {
+    return this.sites.map((s) => s.void).filter(Boolean);
+  }
+
+  emit(kind, v, extra = {}) {
+    this.events.push({
+      kind,
+      tick: this.tick,
+      site: v.site,
+      id: v.id,
+      need: v.need,
+      source: v.source,
+      owner: v.owner,
+      cause: v.cause,
+      skill: v.skill,
+      x: v.x,
+      y: v.y,
+      ...extra,
+    });
+    if (this.events.length > 256) this.events.shift();
+  }
+
+  decide(voids) {
+    for (const a of this.agents) a.vote = a.stunned ? null : privateChoice(a, voids);
+    for (const a of this.agents)
+      Object.assign(a, a.stunned ? { target: null, voters: [] } : judgment(a, this.agents));
+  }
+
+  inReach(a) {
+    if (a.decider === 'Di') return a.target && distance(a, a.target) <= reachOf(a) ? [a.target] : [];
+    return this.voids.filter((v) => distance(a, v) <= reachOf(a));
+  }
+
+  attack(a) {
+    const target = a.target;
+    if (a.stunned) return;
+    const nearby = this.inReach(a);
+    if (!nearby.length) {
+      // Bank two uncommitted charges between fights. Finishing a stack
+      // requires focusing on one letter in range.
+      if (a.decider === 'Di' && a.stacks < STACK / 2) a.stacks++;
+      return;
+    }
+    const strikes = volley(a, target, nearby);
+    for (const shot of strikes) {
+      const { v, change, critical, used, result } = shot;
+      v.hp += change;
+      v.peak = Math.max(v.hp, v.peak);
+      const harm = change > 0;
+      const amounts = harm ? v.addedBy : v.contributors;
+      amounts[a.id] = (amounts[a.id] || 0) + Math.abs(change);
+      if (harm) {
+        a.harm += change;
+      } else {
+        v.hits++;
+        v.damage -= change;
+        a.damage -= change;
+        a.hits++;
+      }
+      if (harm) shot.spread = this.spill(a, v, change);
+      this.emit(harm ? 'backfire' : 'hit', v, {
+        agent: a.id,
+        functions: a.functions,
+        animal: a.animal,
+        critical,
+        used,
+        result,
+        change,
+        damage: harm ? 0 : -change,
+        demon: !native(a, used),
+        fromX: a.x,
+        fromY: a.y,
+        ...shot.spread,
+      });
+      if (!v.hp) {
+        this.resolved++;
+        this.emit('resolve', v, { agent: a.id });
+        const site = this.sites[v.site];
+        site.lastResolved = v;
+        site.void = null;
+        for (const other of this.agents) {
+          if (other.target === v) {
+            other.target = null;
+            other.voters = [];
+          }
+          if (other.vote === v) other.vote = null;
+        }
+      }
+    }
+    return strikes;
+  }
+}
+
+export class Arena extends Battle {
+  constructor(seed = 42, mix = even) {
+    super();
+    this.seed = seed;
     this.nodes = junctions();
     const random = randomStream(seed);
     for (let i = 0; i < 24; i++) {
@@ -190,9 +398,7 @@ export class Arena {
       });
     }
     this.agents = Array.from({ length: POPULATION }, (_, i) => ({
-      id: i + 1,
-      x: 50 + random() * (WIDTH - 100),
-      y: 50 + random() * (HEIGHT - 100),
+      ...fighter(i + 1, 50 + random() * (WIDTH - 100), 50 + random() * (HEIGHT - 100)),
       heading: random() * Math.PI * 2,
       phase: random() * Math.PI * 2,
       node: null,
@@ -200,14 +406,6 @@ export class Arena {
       roads: {},
       legs: 0,
       explorations: 0,
-      vote: null,
-      voters: [],
-      target: null,
-      stacks: 0,
-      key: null,
-      damage: 0,
-      hits: 0,
-      stunned: 0,
     }));
     for (const a of this.agents) {
       a.laneX = Math.cos(a.phase) * 38;
@@ -224,11 +422,9 @@ export class Arena {
       }
       this.order[coin] = ids;
     }
+    for (const a of this.agents) a.knack = Math.floor(random() * 4);
+    this.linkPeople();
     this.setMix(mix);
-  }
-
-  get voids() {
-    return this.sites.map((s) => s.void).filter(Boolean);
   }
 
   // Move only the selected ID across the cut in this coin's ordering.
@@ -254,31 +450,17 @@ export class Arena {
     for (const a of this.agents) {
       const has = (coin) => this.order[coin].indexOf(a.id) < mix[coin];
       const p = profile(has('T') ? 'T' : 'F', has('S') ? 'S' : 'N', has('Di'), has('Oi'));
-      if (a.decider !== p.decider || a.d !== p.d || a.o !== p.o) {
+      if (a.decider !== p.decider || a.d !== p.d || a.o !== p.o || a.allIn !== has('allIn')) {
         Object.assign(a, { stacks: 0, key: null, target: null });
       }
-      Object.assign(a, p, { doubleObserver: has('OO') });
+      Object.assign(a, p, { doubleObserver: has('OO'), allIn: has('allIn') });
     }
     this.decide(this.voids);
   }
 
-  emit(kind, v, extra = {}) {
-    this.events.push({
-      kind,
-      tick: this.tick,
-      site: v.site,
-      id: v.id,
-      need: v.need,
-      source: v.source,
-      x: v.x,
-      y: v.y,
-      ...extra,
-    });
-    if (this.events.length > 256) this.events.shift();
-  }
-
   work() {
-    for (const s of this.sites) {
+    const locations = this.sites.slice(0, this.locationCount);
+    for (const s of locations) {
       s.workers = [];
       s.amounts = { T: 0, F: 0, S: 0, N: 0 };
     }
@@ -287,7 +469,7 @@ export class Arena {
       for (const letter of [a.d, a.o]) {
         let nearest,
           best = Infinity;
-        this.sites.forEach((s, i) => {
+        locations.forEach((s, i) => {
           if (!s.axis.includes(letter)) return;
           const d = distance(s, a);
           if (d < best) {
@@ -300,21 +482,19 @@ export class Arena {
         site.workers.push({ id: a.id, x: a.x, y: a.y, letter });
       }
     }
-    this.sites.forEach((s) => {
+    locations.forEach((s) => {
       const v = deposit(s, s.amounts, this.tick, () => ++this.opened);
-      if (v) this.emit('open', v, { hp: v.hp });
+      if (!v) return;
+      this.emit('open', v, { hp: v.hp });
+      if (v.domain === 'ST') {
+        // The F worker closest to this site on the triggering beat owns
+        // the repair. No later arrivals can reassign it.
+        const first = s.workers
+          .filter((w) => w.letter === v.source)
+          .sort((a, b) => distance(a, s) - distance(b, s))[0];
+        this.reactToTask(v, this.agents[first.id - 1]);
+      }
     });
-  }
-
-  decide(voids) {
-    for (const a of this.agents) a.vote = a.stunned ? null : privateChoice(a, voids);
-    for (const a of this.agents)
-      Object.assign(a, a.stunned ? { target: null, voters: [] } : judgment(a, this.agents));
-  }
-
-  inReach(a) {
-    if (a.decider === 'Di') return a.target && distance(a, a.target) <= reachOf(a) ? [a.target] : [];
-    return this.voids.filter((v) => distance(a, v) <= reachOf(a));
   }
 
   move(a) {
@@ -349,50 +529,6 @@ export class Arena {
     a.route = { ...chooseRoad(a, this.nodes), startDamage: a.damage, goal: a.target?.id, voters: a.voters };
   }
 
-  attack(a) {
-    const target = a.target;
-    if (a.stunned) return;
-    const nearby = this.inReach(a);
-    if (!nearby.length) {
-      // Bank two uncommitted charges between fights. Finishing a stack
-      // requires focusing on one letter in range.
-      if (a.decider === 'Di' && a.stacks < STACK / 2) a.stacks++;
-      return;
-    }
-    for (const { v, damage, critical } of volley(a, target, nearby)) {
-      v.hp -= damage;
-      v.hits++;
-      v.damage += damage;
-      v.contributors[a.id] = (v.contributors[a.id] || 0) + damage;
-      a.damage += damage;
-      a.hits++;
-      this.emit('hit', v, {
-        agent: a.id,
-        functions: a.functions,
-        animal: a.animal,
-        critical,
-        damage,
-        demon: !native(a, v.need),
-        fromX: a.x,
-        fromY: a.y,
-      });
-      if (!v.hp) {
-        this.resolved++;
-        this.emit('resolve', v, { agent: a.id });
-        const site = this.sites[v.site];
-        site.lastResolved = v;
-        site.void = null;
-        for (const other of this.agents) {
-          if (other.target === v) {
-            other.target = null;
-            other.voters = [];
-          }
-          if (other.vote === v) other.vote = null;
-        }
-      }
-    }
-  }
-
   step() {
     this.tick++;
     for (const a of this.agents) if (a.stunned) a.stunned--;
@@ -413,6 +549,7 @@ export class Arena {
     }
     this.decide(voids);
     for (const a of this.agents) this.move(a);
+    this.followPeople();
     for (const a of this.agents) if ((this.tick + a.id * 8) % BEAT === 0) this.attack(a);
   }
 }

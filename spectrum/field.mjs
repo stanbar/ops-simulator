@@ -18,6 +18,7 @@ export class Field {
 
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
+    if (!w || !h) return;
     const dpr = Math.min(devicePixelRatio, 2);
     this.canvas.width = w * dpr;
     this.canvas.height = h * dpr;
@@ -58,7 +59,7 @@ export class Field {
     const bounds = this.canvas.getBoundingClientRect();
     let result = null,
       best = Infinity;
-    for (const item of [...arena.agents, ...arena.sites.filter((s) => s.void || s.balance)]) {
+    for (const item of [...arena.agents, ...arena.sites.filter((s) => !s.owner && (s.void || s.balance))]) {
       const [x, y] = this.pos(item);
       const d = Math.hypot(x - event.clientX + bounds.left, y - event.clientY + bounds.top);
       if (d < best && d < Math.max(16, (item.void ? 39 : 23) * this.scale)) {
@@ -160,7 +161,7 @@ export class Field {
     c.shadowBlur = 0;
     const timeLeft = 1 - ((this.tick - v.born) % WAVE) / WAVE;
     if (timeLeft < 0.35) this.circle(0, 0, r + 6, '#ffb178', 2, 0, tau * (1 - timeLeft));
-    this.text(0, -6, v.need, color, 19);
+    this.text(0, -6, v.domain || v.need, color, 18);
     this.text(0, 11, v.hp, '#e9f2ff', 12);
     c.restore();
   }
@@ -184,7 +185,7 @@ export class Field {
     c.restore();
   }
 
-  ship(a) {
+  ship(a, personal) {
     const c = this.ctx;
     const [x, y] = this.pos(a);
     const color = colors[a.d],
@@ -194,6 +195,16 @@ export class Field {
     c.scale(this.scale, this.scale);
     if (a.stunned) c.globalAlpha = 0.4;
     this.glow(0, 0, 29, color, 0.3);
+    if (personal) {
+      this.glow(0, 0, 45, colors.F, 0.42);
+      this.circle(0, 0, 22, '#ff647c4a', 2.5);
+      this.circle(0, 0, 22, colors.F, 2.5, -tau / 4, tau * (personal.hp / personal.peak - 0.25));
+    }
+    if (a.allIn) {
+      for (const dir of [-1, 1]) {
+        this.circle(0, 0, 16, '#ffc680', 2.6, (dir * tau) / 4 + 0.9, (dir * tau) / 4 + 2.2);
+      }
+    }
     const [tx, ty] = this.pos(a.target || a);
     c.save();
     c.rotate(
@@ -237,7 +248,11 @@ export class Field {
       c.restore();
     }
     c.restore();
-    if (this.labels) {
+    if (personal) {
+      const offset = y < 40 ? 34 : -34;
+      this.text(x, y + offset * this.scale, 'F ' + personal.hp, colors.F, Math.max(10, 12 * this.scale));
+    }
+    if (this.labels && !personal) {
       const offset = y > this.h - 28 ? -24 : 22;
       this.text(x, y + offset * this.scale, a.functions.slice(0, 2), color, Math.max(10, 12 * this.scale));
     }
@@ -250,7 +265,22 @@ export class Field {
     const color = colors[e.need],
       k = this.scale;
     c.save();
-    if (e.kind === 'hit') {
+    if (e.kind === 'backfire' || e.kind === 'hit') {
+      const beam = colors[e.used];
+      if (e.peer) {
+        const [px, py] = this.pos({ x: e.toX, y: e.toY });
+        const u = Math.min(1, age * 1.6);
+        c.save();
+        c.globalAlpha = 1 - age;
+        c.setLineDash([4, 3]);
+        c.strokeStyle = colors.F;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(px, py);
+        c.stroke();
+        this.circle(mix(x, px, u), mix(y, py, u), 4 * k, colors.F);
+        c.restore();
+      }
       const [ax, ay] = this.pos({ x: e.fromX, y: e.fromY });
       const angle = Math.atan2(y - ay, x - ax);
       const r = Math.hypot(x - ax, y - ay);
@@ -258,21 +288,21 @@ export class Field {
       c.rotate(angle);
       c.globalAlpha = Math.max(0, 1 - age / 0.48);
       c.shadowBlur = e.critical ? 16 : 6;
-      c.shadowColor = color;
+      c.shadowColor = beam;
       if (!e.critical) {
         const wave = r * (0.4 + age * 1.35);
-        this.circle(0, 0, wave, color + 'b5', 1.8 * k, -0.36, 0.36);
+        this.circle(0, 0, wave, beam + 'b5', 1.8 * k, -0.36, 0.36);
         c.beginPath();
         c.moveTo(0, 0);
         c.arc(0, 0, wave, -0.36, 0.36);
-        c.fillStyle = color + '28';
+        c.fillStyle = beam + '28';
         c.fill();
       }
       c.lineCap = 'round';
       c.beginPath();
       c.moveTo(0, 0);
       c.lineTo(Math.max(0, r - 25 * k), 0);
-      c.strokeStyle = color;
+      c.strokeStyle = beam;
       c.lineWidth = (e.critical ? 8 : 2) * k;
       c.stroke();
       c.strokeStyle = '#fff';
@@ -392,6 +422,7 @@ export class Field {
     if (selection?.functions) this.routes(arena, selection);
     if (selection) this.highlight(selection);
     for (const s of arena.sites) {
+      if (s.owner) continue;
       if (s.void) this.vortex(s.void, this.tick / HZ);
       else if (s.balance) this.buildup(s, this.tick / HZ);
     }
@@ -400,26 +431,29 @@ export class Field {
     for (const e of recent) this.effect(e);
     for (const a of arena.agents) {
       c.globalAlpha = selection?.functions && a !== selection && !selection.voters.includes(a.id) ? 0.38 : 1;
-      this.ship(a);
+      this.ship(a, arena.personalSite(a).void);
     }
     c.globalAlpha = 1;
     // One floating total per void prevents overlapping damage text in a swarm.
     const hits = new Map();
     for (const e of recent) {
-      if (e.kind === 'hit' && this.tick - e.tick < 0.7 * HZ) {
-        const key = e.id + '-' + e.critical;
+      if (e.change && this.tick - e.tick < 0.7 * HZ) {
+        const key = e.id + '-' + (e.change > 0 ? 'harm' : e.critical);
         const prior = hits.get(key);
-        hits.set(key, { ...e, damage: e.damage + (prior?.damage || 0) });
+        hits.set(key, { ...e, change: e.change + (prior?.change || 0) });
       }
     }
     for (const e of hits.values()) {
       const [x, y] = this.pos(e);
-      const label = (e.critical ? 'CRIT ' : '') + '−' + e.damage;
+      const harm = e.change > 0;
+      const label = harm
+        ? '+' + e.change
+        : (e.result === 'specialty' ? 'MATCH ' : e.critical ? 'CRIT ' : '') + '−' + Math.abs(e.change);
       this.text(
-        x,
-        y - (e.critical ? -1 : 1) * (44 + (this.tick - e.tick) * 0.8) * this.scale,
+        harm ? x + (x > this.w - 52 ? -1 : 1) * 44 * this.scale : x,
+        y - (harm ? 0.65 : e.critical ? -1 : 1) * (44 + (this.tick - e.tick) * 0.8) * this.scale,
         label,
-        e.critical ? '#fff' : colors[e.need],
+        harm ? '#ff9b72' : e.critical ? '#fff' : colors[e.need],
         e.critical ? 14 : 12,
       );
     }

@@ -6,6 +6,7 @@
     <title>Spectrum · Void combat</title>
     <link rel="icon" href="../favicon.ico" />
     <link rel="stylesheet" href="combat.css" />
+    <link rel="stylesheet" href="close-up.css" />
     <script type="module" src="app.mjs"></script>
   </head>
   <body>
@@ -19,7 +20,10 @@
           </g></svg
         >Spectrum
       </a>
-      <span class="subtitle">Void combat</span>
+      <div class="views" role="group" aria-label="View">
+        <a id="arenaLink" href="#arena" aria-current="page">Arena</a>
+        <a id="closeLink" href="#close-up">Close-up</a>
+      </div>
       <nav>
         <a href="classic.html"
           >Classic <svg viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></svg
@@ -33,7 +37,7 @@
         </button>
       </nav>
     </header>
-    <main>
+    <main id="arenaView">
       <section class="field" aria-label="Battlefield">
         <div class="stats">
           <span class="clock"><i></i><b id="time"></b></span>
@@ -73,6 +77,7 @@
           <div class="presets">
             <select id="preset" aria-label="Tribe preset">
               <option value="mixed">Even mix</option>
+              <option value="Ti">All-in Ti · Double Observers</option>
               <option value="T">Thinking overload</option>
               <option value="F">Feeling overload</option>
               <option value="S">Sensing overload</option>
@@ -99,6 +104,7 @@
             <button data-coin="Oi"></button>
             <button data-coin="Di"></button>
             <button data-coin="OO"></button>
+            <button data-coin="allIn"></button>
           </div>
         </section>
         <section class="log">
@@ -116,12 +122,68 @@
         </section>
       </aside>
     </main>
+    <main id="closeView" hidden>
+      <section class="field encounter" aria-label="Encounter">
+        <div id="cases" role="group" aria-label="Situation"></div>
+        <div class="quote">
+          <span>Ada · Fi/Se</span>
+          <p id="quote"></p>
+        </div>
+        <div id="scene">
+          <svg id="threads" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+        </div>
+        <div class="report" aria-live="polite">
+          <strong id="outcome"></strong>
+          <p id="explain"></p>
+        </div>
+      </section>
+      <aside class="choices">
+        <section>
+          <h2>Choose a response <span id="turn"></span></h2>
+          <p id="focusLabel"></p>
+          <div id="actions">
+            <button data-act="locked">
+              <i>Ti</i><span>Max goes all in<small></small></span>
+            </button>
+            <button data-act="adapt">
+              <i>Ti</i><span>Max adapts<small></small></span>
+            </button>
+            <button data-act="process">
+              <i>Fi</i><span>Ada takes a turn<small></small></span>
+            </button>
+            <button data-act="pulse">
+              <i>Fe</i><span>Kai helps everyone<small></small></span>
+            </button>
+          </div>
+          <div class="historyControls">
+            <button id="undo">Undo</button>
+            <button id="restart">Start over</button>
+          </div>
+        </section>
+        <section>
+          <h2>What changed <span>4 beats per turn</span></h2>
+          <div id="turns"></div>
+        </section>
+      </aside>
+    </main>
     <dialog>
       <form method="dialog"><button aria-label="Close guide">✕</button></form>
       <h1>Reading the field</h1>
       <p>
         Each ship has a pair of preferred functions, or <strong>Saviors</strong>. Select a ship to see its
         attack style. Select a swirl to trace a void back to the work that created it.
+      </p>
+      <h3>Close-up</h3>
+      <p>
+        Pick a situation, then select a glowing need. HP is the work still to do. Each turn gives one person
+        four beats, enough for a Di strike or four De pulses. People stay in range. Travel, background work
+        and timed waves pause in this view.
+      </p>
+      <p>
+        Max is a Ti/Si mechanic and a Double Observer. Try his all-in response on the car, then on the pipe.
+        Both are ST. In Stranded &amp; upset, the car and Ada’s feelings need separate attention. Ada
+        processes her own distress before working on the car. Max can address either first. Kai reaches all
+        open needs at once. Undo a move to compare responses.
       </p>
       <h3>How a void forms</h3>
       <p>
@@ -134,6 +196,11 @@
         hits reduce its HP. Every 14 seconds an open void sends out a tidal wave that stuns nearby agents for
         one beat and calls in distant help.
       </p>
+      <p>
+        The first letter in ST, NT, SF and NF describes the context. The second tells you what is missing.
+        When an ST task forms, the closest Feeling agent contributing that beat carries a separate frustration
+        ring. Fi deals with that reaction first. Resolving either need leaves the other open.
+      </p>
       <h3>Whose judgment?</h3>
       <p>
         Every agent rates nearby voids by size, distance, waves and how well its functions fit.
@@ -144,13 +211,25 @@
       <h3>How agents respond</h3>
       <p>
         <strong>Di</strong> can bank two charges while working. It needs four to land a critical strike. Once
-        it starts charging against a void, switching letters clears the stack. It can use its opposite after a
-        wave. <strong>De</strong> fires a smaller universal pulse every beat. Both deal half damage with a
-        less preferred function, or <strong>Demon</strong>.
+        it starts charging against a void, switching letters clears the stack. A flexible Di can use its
+        opposite after a wave or on a need it owns. <strong>De</strong> fires a smaller universal pulse every
+        beat. Both deal half damage with a less preferred function, or <strong>Demon</strong>.
       </p>
       <p>
-        A narrow Di strike hits one void for up to 24 HP. A wide De pulse hits every void in range for up to 2
-        HP each. Diamonds around a Di ship show its stored charges.
+        A flexible Di strike hits one void for up to 24 HP. A wide De pulse hits every void in range for up to
+        2 HP each. Diamonds around a Di ship show its stored charges.
+      </p>
+      <h3>What happens when someone goes all in?</h3>
+      <p>
+        All-in agents apply their preferred decider to every T or F problem. All-in Di removes 48 HP in one
+        specialty and 8 in the other seven topics on its side. A blue Ti trying to reason away loneliness adds
+        8 HP. Using only F on a practical problem adds the same amount of delayed work. All-in De still covers
+        every nearby need, adding 1 HP on the wrong side.
+      </p>
+      <p>
+        A misstep also creates tension for the closest bystander within the wave radius. A red ring travels
+        with that person. Their tension can grow or receive help, but it doesn't spread further. Select the
+        ship to see what started it. Amber marks identify all-in agents. Try switching one to flexible.
       </p>
       <h3>Which path?</h3>
       <p>
@@ -177,7 +256,8 @@
         starting positions.
       </p>
       <p>
-        Space pauses, R replays and Esc clears a selection. The step button advances one beat (0.7 seconds).
+        In the arena, Space pauses, R replays and Esc clears a selection. The step button advances one beat
+        (0.7 seconds).
       </p>
       <small
         >These combat rules illustrate selected OPS ideas. They are game design choices and do not assess real

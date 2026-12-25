@@ -1,3 +1,5 @@
+import './close-up.mjs';
+import { specialty, response } from './needs.mjs';
 import { Arena, even, names, opposite, HZ, BEAT, WAVE, STACK, CAPACITY } from './combat.mjs';
 import { Field, colors } from './field.mjs';
 
@@ -23,6 +25,7 @@ const pairs = [
   ['Di', 'De', 'Di · Critical', 'De · Pulse'],
   ['Oi', 'Oe', 'Oi · Reuse', 'Oe · Explore'],
   ['OO', 'O', 'Double Observer', 'Single Observer'],
+  ['allIn', 'flex', 'All in', 'Flexible'],
 ];
 
 function clock(tick) {
@@ -33,7 +36,7 @@ function colored(letter, value) {
   return '<span style="color:' + colors[letter] + '">' + value + '</span>';
 }
 
-const presets = { mixed: even };
+const presets = { mixed: even, Ti: { ...even, T: count, Di: count, OO: count, allIn: count } };
 for (const [coin, side] of pairs.slice(0, 4)) {
   presets[coin] = { ...presets.mixed, [coin]: count };
   presets[side] = { ...presets.mixed, [coin]: 0 };
@@ -42,7 +45,7 @@ for (const [coin, side] of pairs.slice(0, 4)) {
 $('population').textContent = count + ' agents';
 for (const [coin, side, left, right] of pairs) {
   const label = document.createElement('label');
-  label.style.setProperty('--left', colors[coin] || '#9cadc8');
+  label.style.setProperty('--left', coin === 'allIn' ? 'var(--amber)' : colors[coin] || '#9cadc8');
   label.style.setProperty('--right', colors[side] || '#52607a');
   const dot = (color) => (color ? '<i style="--color:' + color + '"></i>' : '');
   label.innerHTML =
@@ -107,21 +110,34 @@ function focusItem() {
     arena.sites.filter((s) => s.balance).sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance))[0]
   );
 }
+function origin(v) {
+  return v.cause.agent
+    ? 'from #' + v.cause.agent + ' at void #' + v.cause.void
+    : 'over task #' + v.cause.void;
+}
+
 function inspect() {
   $('follow').textContent = selected ? 'Clear ×' : 'Auto · tap to inspect';
   $('follow').disabled = !selected;
   $('switches').hidden = !selected?.functions;
   if (selected?.functions) {
     const a = selected;
-    const [observer, decider, balanceButton] = $('switches').children;
+    const [observer, decider, balanceButton, commitment] = $('switches').children;
     observer.textContent = a.observer === 'Oi' ? 'Try Oe' : 'Try Oi';
     decider.textContent = a.decider === 'Di' ? 'Try De' : 'Try Di';
     balanceButton.textContent = a.doubleObserver ? 'Try single' : 'Try double';
+    commitment.textContent = a.allIn ? 'Try flexible' : 'Go all in';
+    const personal = arena.personalSite(a).void;
+    const mode = a.allIn ? 'All in · ' + a.functions.slice(0, 2) + ' only' : 'Flexible';
+    const skill = a.decider === 'Di' && a.allIn ? ' · ' + specialty(a).skill : '';
     const style =
       a.decider === 'Di'
         ? 'Narrow · ' + a.stacks + '/' + STACK + ' stacks' + (a.key ? ' (' + a.key + ')' : '')
         : 'Wide · universal pulse';
-    const goal = a.target ? colored(a.target.need, names[a.target.need] + ' #' + a.target.id) : 'No target';
+    const goal = a.target
+      ? colored(a.target.need, (a.target.skill || names[a.target.need]) + ' #' + a.target.id)
+      : 'No target';
+    const forecast = a.target && a.decider === 'Di' ? response(a, a.target) : null;
     const reason = a.decider === 'Di' ? 'Own judgment' : a.voters.length + ' peer votes';
     const route =
       a.node === null
@@ -143,14 +159,31 @@ function inspect() {
         colored(a.d, a.functions.slice(0, 2)) + ' / ' + colored(a.o, a.functions.slice(3)),
       ) +
       '<p>' +
+      mode +
+      skill +
+      '<br>' +
       style +
       '<br>' +
       (a.stunned ? 'Stunned' : reason + ' → ' + goal) +
       '<br>' +
+      (forecast
+        ? 'On contact · ' +
+          (forecast.change > 0 ? 'backfires +' : 'removes ') +
+          Math.abs(forecast.change) +
+          ' HP<br>'
+        : '') +
       a.hits +
       ' hits · ' +
       a.damage +
-      ' damage</p>' +
+      ' removed<br>' +
+      a.harm +
+      ' added · ' +
+      a.spread +
+      ' spread' +
+      (personal
+        ? '<br>' + colored('F', personal.skill + ' · ' + personal.hp + ' HP') + ' ' + origin(personal)
+        : '') +
+      '</p>' +
       '<div class="route">' +
       balance +
       ' · ' +
@@ -169,6 +202,7 @@ function inspect() {
   const v = site.void;
   if (v) {
     const untilWave = Math.ceil((WAVE - ((arena.tick - v.born) % WAVE)) / HZ);
+    const backfires = Object.entries(v.addedBy).sort((a, b) => b[1] - a[1]);
     const top = Object.entries(v.contributors)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3);
@@ -177,14 +211,23 @@ function inspect() {
       reading(colored(v.need, names[v.need] + ' void #' + v.id), v.hp + ' HP') +
       bar(colors[v.need], v.hp / v.peak) +
       '<p>' +
-      colored(v.source, names[v.source]) +
-      ' left ' +
-      v.initial +
-      ' unmatched units. ' +
+      (v.skill ? v.domain + ' · ' + v.skill + '<br>' : '') +
+      (v.owner
+        ? 'Agent #' + v.owner + ' · ' + origin(v) + '.'
+        : colored(v.source, names[v.source]) + ' left ' + v.initial + ' unmatched units.') +
+      (v.requester ? '<br>Agent #' + v.requester + ' needs the repair.' : '') +
+      (backfires.length
+        ? '<br>Backfires · ' +
+          backfires
+            .slice(0, 3)
+            .map(([id, n]) => '#' + id + ' (+' + n + ')')
+            .join(' · ')
+        : '') +
+      '<br>' +
       (v.hp + v.damage - v.initial) +
-      ' added since opening.<br>' +
+      ' added · ' +
       v.damage +
-      ' damage · Wave in ' +
+      ' removed · Wave in ' +
       untilWave +
       's' +
       (selected && leaders ? '<br>Most damage by agent<br>' + leaders : '') +
@@ -223,12 +266,22 @@ function logLine(e) {
   let label, value;
   switch (e.kind) {
     case 'open':
-      label = colored(e.source, names[e.source]) + ' → ' + name + ' void';
+      label = e.owner
+        ? '#' + e.owner + ' · ' + e.skill
+        : colored(e.source, names[e.source]) + ' → ' + name + ' void';
       value = e.hp + ' HP';
+      break;
+    case 'spread':
+      label = '#' + e.owner + ' · more ' + e.skill.toLowerCase();
+      value = '+' + e.hp;
+      break;
+    case 'backfire':
+      label = e.functions.slice(0, 2) + ' #' + e.agent + ' → ' + colored(e.need, e.skill) + ' #' + e.id;
+      value = colored('F', '+' + e.change);
       break;
     case 'hit':
       label = e.functions.slice(0, 2) + ' #' + e.agent + ' → ' + name + ' #' + e.id;
-      value = (e.critical ? 'Crit ' : '') + '−' + e.damage;
+      value = (e.result === 'specialty' ? 'Match ' : e.critical ? 'Crit ' : '') + '−' + e.damage;
       break;
     case 'resolve':
       label = name + ' #' + e.id + ' resolved';
@@ -257,7 +310,8 @@ function refresh() {
   $('waves').textContent = arena.waves;
   $('detail').innerHTML = inspect();
   const log = arena.events.filter((e) => {
-    if (selected?.functions) return e.agent === selected.id;
+    if (selected?.functions)
+      return e.agent === selected.id || e.owner === selected.id || e.peer === selected.id;
     if (selected) return e.site === selected.id;
     return e.kind !== 'hit' || e.critical;
   });
@@ -321,7 +375,7 @@ $('export').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 document.addEventListener('keydown', (e) => {
-  if (dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if ($('arenaView').hidden || dialog.open || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.key === 'Escape') {
     selected = null;
     dirty = true;
@@ -337,14 +391,14 @@ document.addEventListener('keydown', (e) => {
 
 let lastUpdate = -Infinity;
 function frame(now) {
-  if (!paused && !dialog.open && !document.hidden) {
+  if (!$('arenaView').hidden && !paused && !dialog.open && !document.hidden) {
     elapsed += (Math.min(100, now - last) * speed * HZ) / 1000;
     const steps = Math.floor(elapsed);
     elapsed -= steps;
     if (steps > 0) advance(steps);
   }
   last = now;
-  if (dirty) {
+  if (dirty && !$('arenaView').hidden) {
     field.draw(arena, selected, focusItem());
     if (paused || now - lastUpdate >= 140) {
       refresh();
@@ -354,6 +408,18 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+
+function showView() {
+  const close = location.hash === '#close-up';
+  $('arenaView').hidden = close;
+  $('closeView').hidden = !close;
+  $('arenaLink').removeAttribute('aria-current');
+  $('closeLink').removeAttribute('aria-current');
+  $(close ? 'closeLink' : 'arenaLink').setAttribute('aria-current', 'page');
+  dirty = true;
+}
+window.addEventListener('hashchange', showView);
+showView();
 
 new ResizeObserver(() => {
   dirty = true;
