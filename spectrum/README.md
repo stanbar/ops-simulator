@@ -1,6 +1,22 @@
 # Spectrum
 
-Open `/spectrum/` for void combat or `/spectrum/classic.html` for the original p5.js key ecology. Both are static pages. From the repository root, serve with `python3 -m http.server 8080`. Run combat tests with `node --test spectrum/combat.test.mjs` and Classic tests with `node simulation.test.js`.
+Open `/spectrum/` to play the ring puzzles, `/spectrum/#arena` for autonomous void combat or `/spectrum/classic.html` for the original p5.js key ecology. Both are static pages. From the repository root, serve with `python3 -m http.server 8080`. Run combat tests with `node --test spectrum/*.test.mjs` and Classic tests with `node simulation.test.js`.
+
+## Play
+
+Clear the ring before running out of moves. A blue Ti or pink Fi strike uses the pilot's stored power on a single void. It pushes one unit of the opposite color clockwise. This can settle a second void, open a new one or amplify a problem. The wrong strike grows its target by one. De always removes one from up to three consecutive positions. Empty centers are legal. Every other pilot action restores two charges, up to four.
+
+This mode compresses the arena into a turn-based spatial puzzle. The ring replaces movement, a directed transfer replaces proximity, and the player chooses the target. Arena and Close-up retain their own rules. Local storage holds personal bests for the eight missions. Hints search the current position. Free play verifies a solution within six moves before offering a layout.
+
+### Design notes
+
+The supplied *A Theory of Fun* slides informed three changes.
+
+- Slides 7–18 describe how patterns get lost in noise or become too familiar. Start with one visible interaction, preview its consequences, and give the player free undo.
+- Slides 26–31 describe how a reliable shortcut can exhaust a game. Charge, adjacency and spillover change the value of the same move. The opening mission accepts several optimal starts.
+- Slides 34–36 and 49 suggest finding multiple answers within a stable set of rules. The solver checks the player's actual board. It never requires a scripted move sequence.
+
+For a playtest, watch someone try the first three puzzles without coaching. Can they predict where a new void will appear, find the empty-center pulse, and explain why they changed their opening? Track where they stop experimenting or ask for help. Solvability alone cannot establish enjoyment.
 
 ## Close-up
 

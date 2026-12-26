@@ -1,3 +1,4 @@
+import './play.mjs';
 import './close-up.mjs';
 import { specialty, response } from './needs.mjs';
 import { Arena, even, names, opposite, HZ, BEAT, WAVE, STACK, CAPACITY } from './combat.mjs';
@@ -410,12 +411,13 @@ function frame(now) {
 }
 
 function showView() {
-  const close = location.hash === '#close-up';
-  $('arenaView').hidden = close;
-  $('closeView').hidden = !close;
-  $('arenaLink').removeAttribute('aria-current');
-  $('closeLink').removeAttribute('aria-current');
-  $(close ? 'closeLink' : 'arenaLink').setAttribute('aria-current', 'page');
+  const current = location.hash === '#close-up' ? 'close' : location.hash === '#arena' ? 'arena' : 'play';
+  for (const id of ['play', 'arena', 'close']) {
+    $(id + 'View').hidden = current !== id;
+    if (id === current) $(id + 'Link').setAttribute('aria-current', 'page');
+    else $(id + 'Link').removeAttribute('aria-current');
+  }
+  if (current === 'arena') field.resize();
   dirty = true;
 }
 window.addEventListener('hashchange', showView);

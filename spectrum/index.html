@@ -7,7 +7,8 @@
     <link rel="icon" href="../favicon.ico" />
     <link rel="stylesheet" href="combat.css" />
     <link rel="stylesheet" href="close-up.css?v=da30c70c" />
-    <script type="module" src="app.mjs"></script>
+    <link rel="stylesheet" href="play.css?v=1" />
+    <script type="module" src="app.mjs?v=ring1"></script>
   </head>
   <body>
     <header>
@@ -21,7 +22,8 @@
         >Spectrum
       </a>
       <div class="views" role="group" aria-label="View">
-        <a id="arenaLink" href="#arena" aria-current="page">Arena</a>
+        <a id="playLink" href="#play" aria-current="page">Play</a>
+        <a id="arenaLink" href="#arena">Arena</a>
         <a id="closeLink" href="#close-up">Close-up</a>
       </div>
       <nav>
@@ -37,7 +39,40 @@
         </button>
       </nav>
     </header>
-    <main id="arenaView">
+    <main id="playView">
+      <section class="field challenge" aria-label="Void ring">
+        <div class="gamebar">
+          <div>
+            <small id="round"></small>
+            <h1 id="mission"></h1>
+          </div>
+          <div class="tools"><button id="undoShot">Undo</button><button id="retry">Restart</button></div>
+        </div>
+        <div class="orbit">
+          <svg id="arcs" viewBox="0 0 500 500" aria-hidden="true"></svg>
+          <div id="dial">
+            <small id="goal">MOVES LEFT</small><strong id="remaining"></strong><span id="par"></span>
+          </div>
+          <div id="stations"></div>
+        </div>
+        <div id="comment" role="status"></div>
+      </section>
+      <aside class="crew">
+        <section>
+          <h2>Clear the ring <button id="hint">Hint</button></h2>
+          <p>Pick a pilot, then tap a position to fire.</p>
+          <div id="pilots"></div>
+          <p id="rule"></p>
+          <button id="continueGame" hidden></button>
+        </section>
+        <section class="routeList">
+          <h2>Missions <span id="record"></span></h2>
+          <div id="missions"></div>
+          <button id="remix">Shuffle a new puzzle</button>
+        </section>
+      </aside>
+    </main>
+    <main id="arenaView" hidden>
       <section class="field" aria-label="Battlefield">
         <div class="stats">
           <span class="clock"><i></i><b id="time"></b></span>
@@ -168,7 +203,26 @@
     </main>
     <dialog>
       <form method="dialog"><button aria-label="Close guide">✕</button></form>
-      <h1>Reading the field</h1>
+      <h1>Playing Spectrum</h1>
+      <p>
+        Clear every void before your moves run out. The number in each void is its remaining strength. Undo is
+        free. Par is the shortest solution found by searching all legal moves.
+      </p>
+      <p>
+        <strong>Ti and Fi</strong> hit one matching void for up to four. Using one side leaves a unit of the
+        other side at the next position clockwise. Two blue voids can cancel together. Strike blue before pink
+        and the pink grows. Using the wrong pilot also increases the target by one. A striker recovers two
+        charges per move by another pilot.
+      </p>
+      <p>
+        <strong>De</strong> removes one from the chosen position and both neighbors, even across a gap. It
+        never needs a recharge. Try centering a pulse on an empty slot.
+      </p>
+      <p>
+        Press 1, 2 or 3 for a pilot and Z to undo. Use Hint for one move from your current board. Missions
+        save your best results in this browser.
+      </p>
+      <h3>Arena</h3>
       <p>
         Each ship has a pair of preferred functions, or <strong>Saviors</strong>. Select a ship to see its
         attack style. Select a swirl to trace a void back to the work that created it.
