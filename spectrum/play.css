@@ -311,7 +311,17 @@
     margin-top: 4px;
   }
 }
-@media (max-width: 540px) {
+nav .reality {
+  color: #c0fb60;
+  white-space: nowrap;
+  font-weight: 650;
+}
+@media (max-width: 840px) {
+  nav {
+    gap: 9px;
+  }
+}
+@media (max-width: 760px) {
   header {
     height: auto;
     min-height: 56px;
@@ -320,16 +330,16 @@
   }
   .views {
     order: 3;
-    flex: 1;
+    flex: 1 1 100%;
   }
   .views a {
     text-align: center;
     flex: 1;
   }
 }
-@media (max-width: 445px) {
-  .views {
-    flex-basis: 100%;
+@media (max-width: 385px) {
+  nav {
+    gap: 6px;
   }
 }
 #arcs #aim path {

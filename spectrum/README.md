@@ -1,6 +1,16 @@
 # Spectrum
 
-Open `/spectrum/` to play the ring puzzles, `/spectrum/#arena` for autonomous void combat or `/spectrum/classic.html` for the original p5.js key ecology. Both are static pages. From the repository root, serve with `python3 -m http.server 8080`. Run combat tests with `node --test spectrum/*.test.mjs` and Classic tests with `node simulation.test.js`.
+Open `/spectrum/` for the ring puzzles, `/spectrum/objective-reality/` for the team management game, `/spectrum/#arena` for autonomous combat or `/spectrum/classic.html` for the original p5.js key ecology. From the repository root, serve with `python3 -m http.server 8080`. Run `node --test spectrum/*.test.mjs spectrum/objective-reality/*.test.mjs` and `node simulation.test.js`.
+
+## Objective Reality
+
+Manage nine players through seven matches against scripted rival teams. Five victories earn the cup. Each match has three situations and you need two successes. The Polish and English versions share one local save. Changing seasons rotates the order of the situations, alternates between two rival plans and starts a fresh player progression.
+
+1. Infer the rival's approach from a quote and the immediate need from evidence. Use Se once to reveal both for one position. Pick three different starters. Ne beats Ni, Ni beats Si and Si beats Ne. A counter earns 4, a draw 1 and a loss −1.
+2. At halftime, keep the full lineup, substitute once or go All in. The starter owns the read. The player on the field after halftime owns the action. Ti and Fi score 5 on a matching need and −2 on a miss. Each Te or Fe adds 1 to all three positions and 2 locally for a match. All in adds 2 locally on a match or costs 2 on a miss. The next position around the ring gains 1 if it needs the action used, otherwise it loses 1.
+3. Each participant earns 1 XP. At 2 and 4 XP, spend a point before a match to improve reads on counters and draws or actions on matching needs. Results use the training available at kickoff. A friendly lets you change the last lineup while the official score, training and XP stay intact.
+
+The design uses pattern recognition, increasing challenge and safe experimentation from the supplied *A Theory of Fun* slides. A useful playtest is to ask a player to explain a rival's quote, predict who will be hurt by All in, then try a different lineup in a friendly. The league tests enumerate 504 ordered starting trios and six schedule variants. A fixed formation with no substitutions falls short of five wins even with optimal All in choices and a favorable upper bound on training. These are game rules for this mode, separate from the movement model in Arena.
 
 ## Play
 

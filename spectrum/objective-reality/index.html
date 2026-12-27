@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a1120" />
+    <title>Objective Reality · Spectrum</title>
+    <link rel="icon" href="../../favicon.ico" />
+    <link rel="stylesheet" href="game.css" />
+    <script type="module" src="game.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap top">
+        <div class="logo">
+          <svg width="37" height="40" viewBox="0 0 36 40" fill="currentColor" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M1 4 18 0l17 4v17Q35 31 18 40 1 31 1 21ZM5 7v14q0 7 13 14 13-7 13-14V7L18 4Z"
+            />
+            <path fill-rule="evenodd" d="M8 16l7-7h9l4 4v9l-7 7h-9l-4-4zm5 2v5h6l4-4v-5h-6Z" />
+          </svg>
+          <strong>OBJECTIVE <em>REALITY</em></strong>
+        </div>
+        <a href="../">↖ Spectrum</a>
+        <button data-act="language" id="language">EN</button>
+        <button data-act="help" id="help">Zasady</button>
+      </div>
+    </header>
+    <main class="wrap"></main>
+    <div role="status" id="message" class="sr"></div>
+    <dialog aria-labelledby="modal-title"></dialog>
+  </body>
+</html>
